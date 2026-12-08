@@ -1,6 +1,7 @@
 [project]
 name = "gavazzi-sh2web24"
 authors = [{ name = "gringostar" }]
+license = "MIT"
 version = "0.6.0"
 description = "Local Home Assistant control for Carlo Gavazzi SH2WEB24"
 requires-python = ">=3.12"
@@ -8,7 +9,7 @@ dependencies = []
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-asyncio>=0.24", "PyYAML>=6", "ruff>=0.9"]
-controller-test = ["pymodbus>=3.10,<4", "PyYAML>=6", "asyncssh==2.24.0"]
+controller-test = ["pymodbus>=3.10,<4", "PyYAML>=6", "asyncssh>=2.24.0"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

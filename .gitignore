@@ -3,6 +3,7 @@
 /*
 !/.gitignore
 !/README.md
+!/LICENSE
 !/hacs.json
 !/pyproject.toml
 !/.github/
@@ -44,7 +45,6 @@
 !/custom_components/gavazzi_sh2web24/brand/dark_icon@2x.png
 !/custom_components/gavazzi_sh2web24/brand/icon.png
 !/custom_components/gavazzi_sh2web24/brand/icon@2x.png
-!/custom_components/gavazzi_sh2web24/brand/README.md
 !/tests/
 /tests/*
 !/tests/conftest.py

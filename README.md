@@ -36,3 +36,6 @@ Keypad inputs are polled every **0.5 seconds**, so short presses can be missed.
 Press duration and single/double/long-press events are unavailable.
 
 Community integration; not an official Carlo Gavazzi product.
+
+Code: [MIT](LICENSE). Carlo Gavazzi logos are excluded from this license and belong
+to Carlo Gavazzi.
