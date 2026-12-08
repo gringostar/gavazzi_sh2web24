@@ -1,0 +1,118 @@
+name: Release
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'gringostar/gavazzi_sh2web24'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: ${{ github.repository }}-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Check release version
+        id: version
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          import tomllib
+          from pathlib import Path
+
+          manifest = json.loads(Path("custom_components/gavazzi_sh2web24/manifest.json").read_text())
+          project = tomllib.loads(Path("pyproject.toml").read_text())["project"]
+          version = manifest["version"]
+          if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version):
+              raise SystemExit("Release version must use major.minor.patch format")
+          if project["version"] != version:
+              raise SystemExit("manifest.json and pyproject.toml versions must match")
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
+              output.write(f"version={version}\n")
+          PY
+      - name: Publish new version
+        uses: actions/github-script@v8
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        with:
+          script: |
+            const fs = require('node:fs/promises');
+            const version = process.env.RELEASE_VERSION;
+            const repo = context.repo;
+            const optional = async (request) => {
+              try {
+                return (await request()).data;
+              } catch (error) {
+                if (error.status === 404) return null;
+                throw error;
+              }
+            };
+
+            const existing = await optional(() => github.rest.repos.getReleaseByTag({
+              ...repo, tag: version,
+            }));
+            if (existing) {
+              if (existing.draft || existing.prerelease) {
+                throw new Error(`Release ${version} already exists as a draft or pre-release`);
+              }
+              core.info(`Release ${version} already exists; nothing to publish.`);
+              return;
+            }
+
+            const latest = await optional(() => github.rest.repos.getLatestRelease(repo));
+            if (latest) {
+              const previous = latest.tag_name.match(/^v?([0-9]+)\.([0-9]+)\.([0-9]+)$/);
+              if (!previous) throw new Error(`Cannot compare latest release ${latest.tag_name}`);
+              const oldParts = previous.slice(1).map(Number);
+              const newParts = version.split('.').map(Number);
+              const changed = newParts.findIndex((part, index) => part !== oldParts[index]);
+              if (changed === -1 || newParts[changed] < oldParts[changed]) {
+                throw new Error(`Version ${version} must be newer than ${latest.tag_name}`);
+              }
+            }
+
+            const tag = await optional(() => github.rest.git.getRef({
+              ...repo, ref: `tags/${version}`,
+            }));
+            if (tag) {
+              let object = tag.object;
+              while (object.type === 'tag') {
+                object = (await github.rest.git.getTag({ ...repo, tag_sha: object.sha })).data.object;
+              }
+              if (object.type !== 'commit' || object.sha !== context.sha) {
+                throw new Error(`Tag ${version} does not point to the validated commit`);
+              }
+            }
+
+            let notes;
+            try {
+              notes = await fs.readFile(`.github/release-notes/${version}.md`, 'utf8');
+            } catch (error) {
+              if (error.code !== 'ENOENT') throw error;
+            }
+            const release = await github.rest.repos.createRelease({
+              ...repo,
+              tag_name: version,
+              target_commitish: context.sha,
+              name: version,
+              body: notes,
+              draft: false,
+              prerelease: false,
+              generate_release_notes: true,
+              make_latest: 'true',
+            });
+            core.info(`Published ${release.data.html_url}`);

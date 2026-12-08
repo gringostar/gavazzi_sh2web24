@@ -11,6 +11,10 @@
 !/.github/workflows/
 /.github/workflows/*
 !/.github/workflows/validate.yaml
+!/.github/workflows/release.yaml
+!/.github/release-notes/
+/.github/release-notes/*
+!/.github/release-notes/0.7.0.md
 !/custom_components/
 /custom_components/*
 !/custom_components/gavazzi_sh2web24/
