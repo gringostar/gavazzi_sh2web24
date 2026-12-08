@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any
 
 import yaml
@@ -13,6 +14,19 @@ from .locations import location_labels
 
 MAX_MAPPING_BYTES = 2_000_000
 MAX_ENTITIES = 250
+
+
+def read_driver_file(path: Path) -> str:
+    """Read a bounded UTF-8/UTF-16 XML export without retaining the file."""
+    with path.open("rb") as source:
+        data = source.read(MAX_MAPPING_BYTES + 1)
+    if not data or len(data) > MAX_MAPPING_BYTES:
+        raise ValueError("Driver XML must be nonempty and no larger than 2 MB")
+    encoding = "utf-16" if data.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
+    text = data.decode(encoding)
+    if len(text.encode("utf-8")) > MAX_MAPPING_BYTES:
+        raise ValueError("Decoded driver XML is too large")
+    return text
 
 
 @dataclass(frozen=True)

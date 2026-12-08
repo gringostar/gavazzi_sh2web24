@@ -1,12 +1,13 @@
 """HA entity behavior and polling lifecycle; run with the HA runtime installed."""
 
 import asyncio
+from contextlib import contextmanager
 from dataclasses import is_dataclass
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-from conftest import load_module
+from conftest import load_module, mapping
 
 pytest.importorskip("homeassistant", reason="Home Assistant runtime not installed locally")
 
@@ -18,6 +19,187 @@ observations = load_module("observations")
 areas_module = load_module("areas")
 migrations = load_module("entity_migrations")
 connections = load_module("connections")
+
+
+def upload_flow(monkeypatch, path):
+    """Use a temporary synthetic upload with the same cleanup contract as HA."""
+
+    async def executor(fn, *args):
+        return await asyncio.to_thread(fn, *args)
+
+    @contextmanager
+    def uploaded_file(hass, file_id):
+        assert file_id == "synthetic-upload-id"
+        try:
+            yield path
+        finally:
+            path.unlink()
+
+    flow = flows.GavazziConfigFlow()
+    flow.context = {}
+    flow.hass = SimpleNamespace(async_add_executor_job=executor)
+    flow.async_set_unique_id = AsyncMock()
+    flow._abort_if_unique_id_configured = Mock()
+    monkeypatch.setattr(flows, "process_uploaded_file", uploaded_file)
+    monkeypatch.setattr(flows, "async_probe_host_key", AsyncMock())
+    return flow
+
+
+async def test_file_setup_without_ssh_or_credentials(monkeypatch, tmp_path, module_driver):
+    path = tmp_path / "Driver.xml"
+    path.write_text(module_driver)
+    flow = upload_flow(monkeypatch, path)
+    form = await flow.async_step_user()
+    defaults = {key.schema: key.default() for key in form["data_schema"].schema}
+    assert defaults["configuration_source"] == "file"
+    form = await flow.async_step_user(
+        {
+            "host": " Controller.test ",
+            "port": 502,
+            "poll_interval": 5,
+            "configuration_source": "file",
+        }
+    )
+    assert form["step_id"] == "upload"
+    flow.async_set_unique_id.assert_awaited_once_with("controller.test:502")
+    form = await flow.async_step_upload({"driver_file": "synthetic-upload-id"})
+    assert form["step_id"] == "select"
+    assert len(flow._controls) == 3 and len(flow._observations) == 11
+    assert not path.exists()
+    flows.async_probe_host_key.assert_not_awaited()
+    client = SimpleNamespace(async_read_states=AsyncMock(), close=Mock())
+    monkeypatch.setattr(flows, "ControllerClient", Mock(return_value=client))
+    flow.async_create_entry = Mock(return_value={"type": "create_entry"})
+    assert await flow.async_step_select(
+        {"name": "Sample controller", "entities": [flow._controls[0].unique_id]}
+    ) == {"type": "create_entry"}
+    client.async_read_states.assert_awaited_once()
+    client.close.assert_called_once()
+    saved = flow.async_create_entry.call_args.kwargs["data"]
+    assert saved["discovery_source"] == "file"
+    assert not {"username", "password", "driver_file"}.intersection(saved)
+    assert saved["configured_connections"] == {}
+    assert saved["connections_status"] == "not_available"
+    assert saved["ssh_fingerprint"] == ""
+    assert module_driver not in str(saved)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"",
+        b"\xff",
+        b"<sxweb>",
+        b"<other/>",
+        b'<!DOCTYPE sxweb [<!ENTITY x "unsafe">]><sxweb/>',
+        b"x" * (mapping.MAX_MAPPING_BYTES + 1),
+    ],
+)
+async def test_bad_upload_reprompts_and_removes_file(monkeypatch, tmp_path, data):
+    path = tmp_path / "Driver.xml"
+    path.write_bytes(data)
+    flow = upload_flow(monkeypatch, path)
+    form = await flow.async_step_upload({"driver_file": "synthetic-upload-id"})
+    assert form["step_id"] == "upload"
+    assert form["errors"] == {"base": "invalid_driver_file"}
+    assert not path.exists()
+    assert flow._controls == [] and flow._credentials == {}
+    flows.async_probe_host_key.assert_not_awaited()
+
+
+async def test_expired_upload_reprompts(monkeypatch):
+    flow = flows.GavazziConfigFlow()
+    flow.context = {}
+    flow.hass = SimpleNamespace(async_add_executor_job=AsyncMock(side_effect=ValueError("Missing")))
+    form = await flow.async_step_upload({"driver_file": "expired-upload-id"})
+    assert form["errors"] == {"base": "invalid_driver_file"}
+
+
+async def test_reconfigure_to_file_removes_credentials_after_modbus_check(
+    monkeypatch, tmp_path, module_driver
+):
+    path = tmp_path / "Driver.xml"
+    path.write_text(module_driver)
+    flow = upload_flow(monkeypatch, path)
+    controls = flows.parse_driver(module_driver)
+    original = {
+        "host": "controller.test",
+        "port": 502,
+        "poll_interval": 5,
+        "username": "sample-user",
+        "password": "synthetic-password",
+        "ssh_fingerprint": "previously-pinned-key",
+        "discovery_source": "controller",
+        "entities": [controls[1].as_dict()],
+        "configured_connections": {"stale": {}},
+    }
+    entry = SimpleNamespace(data=dict(original), title="Saved controller", entry_id="sample")
+    flow._get_reconfigure_entry = lambda: entry
+    form = await flow.async_step_reconfigure({"configuration_source": "file"})
+    assert form["step_id"] == "upload"
+    form = await flow.async_step_upload({"driver_file": "synthetic-upload-id"})
+    defaults = {key.schema: key.default() for key in form["data_schema"].schema}
+    assert defaults["name"] == entry.title
+    assert defaults["entities"] == [controls[1].unique_id]
+    assert entry.data == original
+    client = SimpleNamespace(
+        async_read_states=AsyncMock(side_effect=flows.ControllerError("Unavailable")), close=Mock()
+    )
+    monkeypatch.setattr(flows, "ControllerClient", Mock(return_value=client))
+    flow.async_update_reload_and_abort = Mock(return_value={"type": "abort"})
+    assign = Mock()
+    monkeypatch.setattr(flows, "assign_unassigned_areas", assign)
+    form = await flow.async_step_select(defaults)
+    assert form["errors"] == {"base": "cannot_connect"}
+    flow.async_update_reload_and_abort.assert_not_called()
+    assert entry.data == original
+    client.async_read_states.side_effect = None
+    assert await flow.async_step_select(defaults) == {"type": "abort"}
+    saved = flow.async_update_reload_and_abort.call_args.kwargs["data"]
+    assert not {"username", "password", "driver_file"}.intersection(saved)
+    assert saved["entities"] == original["entities"]
+    assert saved["ssh_fingerprint"] == original["ssh_fingerprint"]
+    assert saved["configured_connections"] == {} and saved["discovery_source"] == "file"
+    assign.assert_called_once_with(flow.hass, entry, flow._observations, [controls[1]])
+    flows.async_probe_host_key.assert_not_awaited()
+
+
+async def test_reconfigure_from_file_to_sftp(monkeypatch, module_driver, functions_configuration):
+    async def executor(fn, *args):
+        return fn(*args)
+
+    entry = SimpleNamespace(
+        data={
+            "host": "controller.test",
+            "port": 502,
+            "poll_interval": 5,
+            "discovery_source": "file",
+            "entities": [],
+        },
+        title="Saved controller",
+    )
+    flow = flows.GavazziConfigFlow()
+    flow.context = {}
+    flow.hass = SimpleNamespace(async_add_executor_job=executor)
+    flow._get_reconfigure_entry = lambda: entry
+    form = await flow.async_step_reconfigure()
+    defaults = {key.schema: key.default() for key in form["data_schema"].schema}
+    assert defaults["configuration_source"] == "file"
+    key = SimpleNamespace(get_fingerprint=lambda _: "sample-fingerprint")
+    monkeypatch.setattr(flows, "async_probe_host_key", AsyncMock(return_value=key))
+    monkeypatch.setattr(flows, "async_fetch_driver", AsyncMock(return_value=module_driver))
+    monkeypatch.setattr(
+        flows, "async_fetch_functions", AsyncMock(return_value=functions_configuration)
+    )
+    assert (await flow.async_step_reconfigure({"configuration_source": "controller"}))[
+        "step_id"
+    ] == "sftp"
+    assert (await flow.async_step_sftp({"username": "sample-user", "password": "sample-password"}))[
+        "step_id"
+    ] == "select"
+    assert flow._configuration_source == "controller"
+    assert flow._connections_status == "available" and flow._connections
+    assert len(flow._controls) == 3 and len(flow._observations) == 11
 
 
 async def test_discovery_prompts_for_credentials_and_checks_saved_identity(monkeypatch):
@@ -301,10 +483,10 @@ async def test_reconfigure_preserves_identity_and_existing_selections(monkeypatc
     assert result == {"type": "abort"}
     args, kwargs = flow.async_update_reload_and_abort.call_args
     assert args == (entry,) and kwargs["title"] == entry.title
-    assert kwargs["data_updates"]["entities"] == entry.data["entities"]
-    assert len(kwargs["data_updates"]["observations"]) == 11
-    assert kwargs["data_updates"]["username"] == "sample-login"
-    assert kwargs["data_updates"]["password"] == "synthetic-password"
+    assert kwargs["data"]["entities"] == entry.data["entities"]
+    assert len(kwargs["data"]["observations"]) == 11
+    assert kwargs["data"]["username"] == "sample-login"
+    assert kwargs["data"]["password"] == "synthetic-password"
     assign_areas.assert_called_once_with(flow.hass, entry, flow._observations, [controls[1]])
 
 

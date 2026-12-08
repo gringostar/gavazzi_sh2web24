@@ -8,7 +8,8 @@
         "data": {
           "host": "Controllerens IP-adresse eller værtsnavn",
           "port": "Modbus TCP-port",
-          "poll_interval": "Interval for opdatering af status (sekunder)"
+          "poll_interval": "Interval for opdatering af status (sekunder)",
+          "configuration_source": "Konfigurationskilde"
         }
       },
       "sftp": {
@@ -29,7 +30,17 @@
       },
       "reconfigure": {
         "title": "Opdater controllerens funktioner",
-        "description": "Opdater controllerens funktioner og enheder."
+        "description": "Opdater controllerens funktioner og enheder.",
+        "data": {
+          "configuration_source": "Konfigurationskilde"
+        }
+      },
+      "upload": {
+        "title": "Upload driver XML",
+        "description": "Vælg Driver.xml hentet med SH Tool (maks. 2 MB).",
+        "data": {
+          "driver_file": "Driver XML-fil"
+        }
       }
     },
     "error": {
@@ -40,7 +51,8 @@
       "no_controls": "Vælg mindst én gyldig funktion.",
       "invalid_host": "Angiv controllerens IP-adresse eller værtsnavn.",
       "invalid_name": "Angiv et navn til controlleren.",
-      "host_key_changed": "Controllerens SSH-fingeraftryk er ændret. Kontrollér controllerens identitet, før forbindelsen oprettes igen."
+      "host_key_changed": "Controllerens SSH-fingeraftryk er ændret. Kontrollér controllerens identitet, før forbindelsen oprettes igen.",
+      "invalid_driver_file": "Filen kunne ikke læses som en understøttet driver XML-fil. Vælg en gyldig Driver.xml på højst 2 MB."
     },
     "abort": {
       "already_configured": "Denne SH2WEB24-controller er allerede konfigureret."
@@ -145,6 +157,14 @@
       },
       "indicator": {
         "name": "Tryk {number} indikator"
+      }
+    }
+  },
+  "selector": {
+    "configuration_source": {
+      "options": {
+        "file": "Upload driver XML (hent via SH Tool)",
+        "controller": "Hent fra controller via SFTP"
       }
     }
   }

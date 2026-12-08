@@ -4,6 +4,32 @@ import pytest
 from conftest import ROOT, mapping
 
 
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16", "utf-16-be"])
+def test_uploaded_driver_encodings(tmp_path, synthetic_driver, encoding):
+    path = tmp_path / "Driver.xml"
+    data = synthetic_driver.encode(encoding)
+    if encoding == "utf-16-be":
+        data = b"\xfe\xff" + data
+    path.write_bytes(data)
+    text = mapping.read_driver_file(path)
+    assert mapping.parse_driver(text) == mapping.parse_driver(synthetic_driver)
+
+
+@pytest.mark.parametrize("data", [b"", b"\xff", b"x" * (mapping.MAX_MAPPING_BYTES + 1)])
+def test_uploaded_driver_rejects_empty_undecodable_or_oversized_file(tmp_path, data):
+    path = tmp_path / "Driver.xml"
+    path.write_bytes(data)
+    with pytest.raises(ValueError):
+        mapping.read_driver_file(path)
+
+
+def test_uploaded_driver_also_limits_decoded_size(tmp_path):
+    path = tmp_path / "Driver.xml"
+    path.write_bytes(("\u0800" * (mapping.MAX_MAPPING_BYTES // 2 - 1)).encode("utf-16"))
+    with pytest.raises(ValueError, match="Decoded"):
+        mapping.read_driver_file(path)
+
+
 def test_controller_name_uses_single_house_and_decodes_spaces():
     text = """<sxweb><locations><location><family>Location__House</family>
     <name>Maple_x0020_House</name></location></locations></sxweb>"""

@@ -2,7 +2,7 @@
 name = "gavazzi-sh2web24"
 authors = [{ name = "gringostar" }]
 license = "MIT"
-version = "0.6.0"
+version = "0.7.0"
 description = "Local Home Assistant control for Carlo Gavazzi SH2WEB24"
 requires-python = ">=3.12"
 dependencies = []

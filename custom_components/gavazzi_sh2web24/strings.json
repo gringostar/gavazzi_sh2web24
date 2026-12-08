@@ -8,7 +8,8 @@
         "data": {
           "host": "Controller IP address or hostname",
           "port": "Modbus TCP port",
-          "poll_interval": "State polling interval (seconds)"
+          "poll_interval": "State polling interval (seconds)",
+          "configuration_source": "Configuration source"
         }
       },
       "sftp": {
@@ -29,7 +30,17 @@
       },
       "reconfigure": {
         "title": "Refresh controller functions",
-        "description": "Refresh the controller’s functions and devices."
+        "description": "Refresh the controller’s functions and devices.",
+        "data": {
+          "configuration_source": "Configuration source"
+        }
+      },
+      "upload": {
+        "title": "Upload driver XML",
+        "description": "Select Driver.xml downloaded with SH Tool (max. 2 MB).",
+        "data": {
+          "driver_file": "Driver XML file"
+        }
       }
     },
     "error": {
@@ -40,7 +51,8 @@
       "no_controls": "Select at least one valid control.",
       "invalid_host": "Enter a controller IP address or hostname.",
       "invalid_name": "Enter a controller name.",
-      "host_key_changed": "The controller SSH fingerprint changed. Verify its identity before setting up the connection again."
+      "host_key_changed": "The controller SSH fingerprint changed. Verify its identity before setting up the connection again.",
+      "invalid_driver_file": "The file could not be read as a supported driver XML. Select a valid Driver.xml no larger than 2 MB."
     },
     "abort": {
       "already_configured": "This SH2WEB24 controller is already configured."
@@ -145,6 +157,14 @@
       },
       "indicator": {
         "name": "Button {number} indicator"
+      }
+    }
+  },
+  "selector": {
+    "configuration_source": {
+      "options": {
+        "file": "Upload driver XML (download via SH Tool)",
+        "controller": "Retrieve from controller using SFTP"
       }
     }
   }

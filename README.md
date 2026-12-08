@@ -1,6 +1,7 @@
 # Carlo Gavazzi SH2WEB24
 
 Home Assistant integration for the Carlo Gavazzi SH2WEB24 Smart House controller.
+Other controller models are not supported.
 Requires Home Assistant **2026.11.0** or newer.
 
 ## Installation
@@ -16,11 +17,20 @@ configuration directory and restart Home Assistant.
 ## Setup
 
 Enter the controller's address, Modbus TCP port (default **502**), polling interval,
-and SFTP credentials. Select the lights and controls to add.
+and configuration source:
 
-HA needs access to the controller's Modbus port and SFTP port **52325**.
-Use **Reconfigure** to refresh discovery or change credentials. Leave the password
-blank to keep the saved password with the same username.
+- **Driver XML:** upload `Driver.xml` downloaded with SH Tool (max. 2 MB). No credentials or
+  SFTP access are needed. Use a current file from the controller you are connecting to.
+- **SFTP:** enter the controller's SFTP credentials to retrieve its configuration.
+
+Select the lights and controls to add. HA needs access to the controller's Modbus
+port; SFTP setup also needs port **52325**. Configured connection attributes require
+SFTP discovery because they come from a separate configuration file.
+
+After changing the controller configuration, use **Reconfigure** to upload an updated
+file or refresh SFTP discovery. You can also change source there; switching to Driver
+XML removes saved SFTP credentials. For SFTP, leave the password blank to keep it
+with the same username.
 
 ## Supported entities
 

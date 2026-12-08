@@ -18,7 +18,7 @@ async def check_forms():
     flow = GavazziConfigFlow()
     flow.context = {}
     flow._controls = [Control("Test light", "test_light", 0)]
-    for step in ("user", "sftp", "select"):
+    for step in ("user", "upload", "sftp", "select"):
         result = await getattr(flow, f"async_step_{step}")()
         fields = probatio.to_field_list(
             result["data_schema"],

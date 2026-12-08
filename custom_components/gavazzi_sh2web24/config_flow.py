@@ -7,6 +7,7 @@ from collections import Counter
 
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.components.file_upload import process_uploaded_file
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.helpers import selector
 
@@ -14,6 +15,7 @@ from .areas import assign_unassigned_areas
 from .client import ControllerClient, ControllerError
 from .connections import parse_connections
 from .const import (
+    CONF_CONFIGURATION_SOURCE,
     CONF_ENTITIES,
     CONF_POLL_INTERVAL,
     DEFAULT_POLL_INTERVAL,
@@ -28,10 +30,21 @@ from .discovery import (
     async_fetch_functions,
     async_probe_host_key,
 )
-from .mapping import Control, parse_driver, suggest_controller_name
+from .mapping import Control, parse_driver, read_driver_file, suggest_controller_name
 from .observations import parse_observations
 
 LOGGER = logging.getLogger(__name__)
+SOURCE_SELECTOR = selector.SelectSelector(
+    selector.SelectSelectorConfig(
+        options=["file", "controller"],
+        translation_key="configuration_source",
+    )
+)
+
+
+def _parse_driver_configuration(text):
+    """Use identical mapping validation for uploaded and retrieved drivers."""
+    return parse_driver(text), parse_observations(text), suggest_controller_name(text)
 
 
 class GavazziConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -39,6 +52,7 @@ class GavazziConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     def __init__(self):
         self._connection = {}
+        self._configuration_source = "controller"
         self._credentials = {}
         self._controls: list[Control] = []
         self._host_key = None
@@ -58,6 +72,7 @@ class GavazziConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             host = user_input[CONF_HOST].strip().lower()
             self._host_key = None
             self._fingerprint = ""
+            self._configuration_source = user_input[CONF_CONFIGURATION_SOURCE]
             self._connection = {
                 CONF_HOST: host,
                 CONF_PORT: user_input[CONF_PORT],
@@ -83,6 +98,10 @@ class GavazziConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         CONF_POLL_INTERVAL,
                         default=defaults.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL),
                     ): vol.All(vol.Coerce(int), vol.Range(min=2, max=300)),
+                    vol.Required(
+                        CONF_CONFIGURATION_SOURCE,
+                        default=defaults.get(CONF_CONFIGURATION_SOURCE, "file"),
+                    ): SOURCE_SELECTOR,
                 }
             ),
             errors=errors,
@@ -93,6 +112,7 @@ class GavazziConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._entry = self._get_reconfigure_entry()
         errors = {}
         if user_input is not None:
+            self._configuration_source = user_input[CONF_CONFIGURATION_SOURCE]
             self._connection = {
                 key: self._entry.data[key] for key in (CONF_HOST, CONF_PORT, CONF_POLL_INTERVAL)
             }
@@ -103,11 +123,20 @@ class GavazziConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return result
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=vol.Schema({}),
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_CONFIGURATION_SOURCE,
+                        default=self._entry.data.get("discovery_source", "controller"),
+                    ): SOURCE_SELECTOR,
+                }
+            ),
             errors=errors,
         )
 
     async def _async_start_discovery(self):
+        if self._configuration_source == "file":
+            return await self.async_step_upload()
         try:
             self._host_key = await async_probe_host_key(self._connection[CONF_HOST])
             self._fingerprint = self._host_key.get_fingerprint("sha256")
@@ -121,6 +150,46 @@ class GavazziConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return "cannot_fetch"
         return await self.async_step_sftp()
 
+    def _read_uploaded_driver(self, file_id):
+        """Read, validate and remove the temporary upload on the executor."""
+        with process_uploaded_file(self.hass, file_id) as path:
+            return _parse_driver_configuration(read_driver_file(path))
+
+    async def async_step_upload(self, user_input=None):
+        """Import the SH Tool driver export without an SSH connection."""
+        errors = {}
+        if user_input is not None:
+            try:
+                controls, points, name = await self.hass.async_add_executor_job(
+                    self._read_uploaded_driver, user_input["driver_file"]
+                )
+            except (OSError, ValueError, RecursionError):
+                errors["base"] = "invalid_driver_file"
+            else:
+                self._controls = controls
+                self._observations = points
+                self._name = self._entry.title if self._entry else name
+                self._configuration_source = "file"
+                self._credentials = {}
+                self._connections = {}
+                self._connections_status = "not_available"
+                # Preserve a previously pinned identity for a later return to SFTP.
+                self._fingerprint = (
+                    self._entry.data.get("ssh_fingerprint", "") if self._entry else ""
+                )
+                return await self.async_step_select()
+        return self.async_show_form(
+            step_id="upload",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("driver_file"): selector.FileSelector(
+                        selector.FileSelectorConfig(accept=".xml")
+                    ),
+                }
+            ),
+            errors=errors,
+        )
+
     async def _async_fetch(self, credentials: dict[str, str]) -> str | None:
         """Fetch and parse configuration using the pinned controller identity."""
         try:
@@ -130,13 +199,10 @@ class GavazziConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 credentials[CONF_PASSWORD],
                 self._host_key,
             )
-            self._controls = await self.hass.async_add_executor_job(parse_driver, text)
-            self._observations = await self.hass.async_add_executor_job(parse_observations, text)
-            self._name = (
-                self._entry.title
-                if self._entry
-                else await self.hass.async_add_executor_job(suggest_controller_name, text)
+            self._controls, self._observations, name = await self.hass.async_add_executor_job(
+                _parse_driver_configuration, text
             )
+            self._name = self._entry.title if self._entry else name
         except DriverAuthenticationError:
             return "invalid_auth"
         except DriverFetchError:
@@ -182,6 +248,7 @@ class GavazziConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 credentials = {CONF_USERNAME: username, CONF_PASSWORD: password}
                 error = await self._async_fetch(credentials)
                 if error is None:
+                    self._configuration_source = "controller"
                     self._credentials = credentials
                     return await self.async_step_select()
                 errors["base"] = error
@@ -252,17 +319,21 @@ class GavazziConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         "observations": [point.as_dict() for point in self._observations],
                         "configured_connections": self._connections,
                         "connections_status": self._connections_status,
-                        "discovery_source": "controller",
+                        "discovery_source": self._configuration_source,
                         "ssh_fingerprint": self._fingerprint,
                     }
                     if self._entry:
                         assign_unassigned_areas(
                             self.hass, self._entry, self._observations, controls
                         )
+                        updated_data = {**self._entry.data, **data}
+                        if self._configuration_source == "file":
+                            updated_data.pop(CONF_USERNAME, None)
+                            updated_data.pop(CONF_PASSWORD, None)
                         return self.async_update_reload_and_abort(
                             self._entry,
                             title=self._name,
-                            data_updates=data,
+                            data=updated_data,
                         )
                     return self.async_create_entry(title=self._name, data=data)
         return self.async_show_form(
