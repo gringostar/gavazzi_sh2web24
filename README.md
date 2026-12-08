@@ -1,5 +1,7 @@
 # Carlo Gavazzi SH2WEB24
 
+[![Validate](https://github.com/gringostar/gavazzi_sh2web24/actions/workflows/validate.yaml/badge.svg)](https://github.com/gringostar/gavazzi_sh2web24/actions/workflows/validate.yaml)
+
 Home Assistant integration for the Carlo Gavazzi SH2WEB24 Smart House controller.
 Other controller models are not supported.
 Requires Home Assistant **2026.11.0** or newer.
