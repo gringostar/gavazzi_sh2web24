@@ -1,6 +1,8 @@
 # Carlo Gavazzi SH2WEB24
 
 [![Validate](https://github.com/gringostar/gavazzi_sh2web24/actions/workflows/validate.yaml/badge.svg)](https://github.com/gringostar/gavazzi_sh2web24/actions/workflows/validate.yaml)
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=gringostar&repository=gavazzi_sh2web24&category=integration)
+[![HACS Repository](https://my.home-assistant.io/badges/hacs.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=gringostar&repository=gavazzi_sh2web24&category=integration)
 
 Home Assistant integration for the Carlo Gavazzi SH2WEB24 Smart House controller.
 Other controller models are not supported.
