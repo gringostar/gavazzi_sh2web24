@@ -1,0 +1,151 @@
+{
+  "title": "Carlo Gavazzi SH2WEB24",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect your SH2WEB24",
+        "description": "Enter the controller’s IP address or hostname.",
+        "data": {
+          "host": "Controller IP address or hostname",
+          "port": "Modbus TCP port",
+          "poll_interval": "State polling interval (seconds)"
+        }
+      },
+      "sftp": {
+        "title": "Controller SFTP login",
+        "description": "Retrieve the controller’s configuration. When reconfiguring, leave the password blank to keep the saved one.",
+        "data": {
+          "username": "SFTP username",
+          "password": "SFTP password"
+        }
+      },
+      "select": {
+        "title": "Choose controls",
+        "description": "Select the lights and controls to add.",
+        "data": {
+          "name": "Controller name",
+          "entities": "Controls to create"
+        }
+      },
+      "reconfigure": {
+        "title": "Refresh controller functions",
+        "description": "Refresh the controller’s functions and devices."
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not read the mapped holding registers. Check the IP address, port, Modbus slave IDs and controller availability.",
+      "invalid_mapping": "The controller’s configuration could not be read as a supported SH2WEB24 driver. Check the firmware version and active configuration.",
+      "cannot_fetch": "Could not retrieve the SH2WEB24’s active configuration using SFTP on port 52325. Check controller reachability, SFTP availability and firmware compatibility.",
+      "invalid_auth": "The controller rejected the SFTP login. Enter its SFTP account credentials.",
+      "no_controls": "Select at least one valid control.",
+      "invalid_host": "Enter a controller IP address or hostname.",
+      "invalid_name": "Enter a controller name.",
+      "host_key_changed": "The controller SSH fingerprint changed. Verify its identity before setting up the connection again."
+    },
+    "abort": {
+      "already_configured": "This SH2WEB24 controller is already configured."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "diagnostic_qi": {
+        "name": "Communication quality"
+      },
+      "diagnostic_qi_submaster": {
+        "name": "Bus communication quality"
+      },
+      "diagnostic_submaster_current": {
+        "name": "Bus current"
+      },
+      "diagnostic_submaster_voltage": {
+        "name": "Bus voltage"
+      },
+      "vbus": {
+        "name": "Bus voltage"
+      },
+      "cabinet_diagnostic_qi": {
+        "name": "{module} Communication quality"
+      },
+      "cabinet_diagnostic_qi_submaster": {
+        "name": "{module} Bus communication quality"
+      },
+      "cabinet_diagnostic_submaster_current": {
+        "name": "{module} Bus current"
+      },
+      "cabinet_diagnostic_submaster_voltage": {
+        "name": "{module} Bus voltage"
+      },
+      "cabinet_vbus": {
+        "name": "{module} Bus voltage"
+      }
+    },
+    "binary_sensor": {
+      "input": {
+        "name": "Button {number}"
+      },
+      "output": {
+        "name": "Relay {number} state"
+      },
+      "diagnostic_presence": {
+        "name": "Connection"
+      },
+      "diagnostic_configuration_ok": {
+        "name": "Configuration status"
+      },
+      "diagnostic_overload_warning": {
+        "name": "Overload"
+      },
+      "diagnostic_overvoltage": {
+        "name": "Overvoltage"
+      },
+      "diagnostic_over_temperature": {
+        "name": "Overheating"
+      },
+      "diagnostic_hw_error": {
+        "name": "Hardware fault"
+      },
+      "diagnostic_over_peak": {
+        "name": "Overcurrent"
+      },
+      "diagnostic_load_not_present": {
+        "name": "Load missing"
+      },
+      "diagnostic_short_circuit": {
+        "name": "Short circuit"
+      },
+      "cabinet_output": {
+        "name": "{module} Relay {number} state"
+      },
+      "cabinet_diagnostic_presence": {
+        "name": "{module} Connection"
+      },
+      "cabinet_diagnostic_configuration_ok": {
+        "name": "{module} Configuration status"
+      },
+      "cabinet_diagnostic_overload_warning": {
+        "name": "{module} Overload"
+      },
+      "cabinet_diagnostic_overvoltage": {
+        "name": "{module} Overvoltage"
+      },
+      "cabinet_diagnostic_over_temperature": {
+        "name": "{module} Overheating"
+      },
+      "cabinet_diagnostic_hw_error": {
+        "name": "{module} Hardware fault"
+      },
+      "cabinet_diagnostic_over_peak": {
+        "name": "{module} Overcurrent"
+      },
+      "cabinet_diagnostic_load_not_present": {
+        "name": "{module} Load missing"
+      },
+      "cabinet_diagnostic_short_circuit": {
+        "name": "{module} Short circuit"
+      },
+      "indicator": {
+        "name": "Button {number} indicator"
+      }
+    }
+  }
+}

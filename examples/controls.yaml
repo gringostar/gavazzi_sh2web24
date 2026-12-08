@@ -1,0 +1,11 @@
+# Use addresses from your own exported map. These illustrate the file format.
+lights:
+  - name: Example light
+    unique_id: example_light
+    address: 17
+    slave: 1
+switches:
+  - name: Example presence simulation
+    unique_id: example_presence
+    address: 109
+    slave: 1

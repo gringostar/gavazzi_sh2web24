@@ -1,0 +1,151 @@
+{
+  "title": "Carlo Gavazzi SH2WEB24",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Tilslut din SH2WEB24",
+        "description": "Angiv controllerens IP-adresse eller værtsnavn.",
+        "data": {
+          "host": "Controllerens IP-adresse eller værtsnavn",
+          "port": "Modbus TCP-port",
+          "poll_interval": "Interval for opdatering af status (sekunder)"
+        }
+      },
+      "sftp": {
+        "title": "Controllerens SFTP-login",
+        "description": "Hent controllerens konfiguration. Ved genkonfiguration kan du lade adgangskoden stå tom for at beholde den gemte.",
+        "data": {
+          "username": "SFTP-brugernavn",
+          "password": "SFTP-adgangskode"
+        }
+      },
+      "select": {
+        "title": "Vælg funktioner",
+        "description": "Vælg de lys og funktioner, du vil tilføje.",
+        "data": {
+          "name": "Controllerens navn",
+          "entities": "Funktioner, der skal tilføjes"
+        }
+      },
+      "reconfigure": {
+        "title": "Opdater controllerens funktioner",
+        "description": "Opdater controllerens funktioner og enheder."
+      }
+    },
+    "error": {
+      "cannot_connect": "Kunne ikke læse de tilknyttede Modbus-registre. Kontrollér IP-adresse, port, Modbus-enhedsnumre og forbindelsen til controlleren.",
+      "invalid_mapping": "Controllerens konfiguration kunne ikke læses som en understøttet SH2WEB24-konfiguration. Kontrollér firmwareversionen og den aktive konfiguration.",
+      "cannot_fetch": "Kunne ikke hente SH2WEB24-controllerens aktive konfiguration via SFTP på port 52325. Kontrollér forbindelsen til controlleren, SFTP-tjenesten og firmwareversionen.",
+      "invalid_auth": "Controlleren afviste SFTP-login. Angiv loginoplysningerne til dens SFTP-konto.",
+      "no_controls": "Vælg mindst én gyldig funktion.",
+      "invalid_host": "Angiv controllerens IP-adresse eller værtsnavn.",
+      "invalid_name": "Angiv et navn til controlleren.",
+      "host_key_changed": "Controllerens SSH-fingeraftryk er ændret. Kontrollér controllerens identitet, før forbindelsen oprettes igen."
+    },
+    "abort": {
+      "already_configured": "Denne SH2WEB24-controller er allerede konfigureret."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "diagnostic_qi": {
+        "name": "Kommunikationskvalitet"
+      },
+      "diagnostic_qi_submaster": {
+        "name": "Buskommunikationskvalitet"
+      },
+      "diagnostic_submaster_current": {
+        "name": "Busstrøm"
+      },
+      "diagnostic_submaster_voltage": {
+        "name": "Busspænding"
+      },
+      "vbus": {
+        "name": "Busspænding"
+      },
+      "cabinet_diagnostic_qi": {
+        "name": "{module} Kommunikationskvalitet"
+      },
+      "cabinet_diagnostic_qi_submaster": {
+        "name": "{module} Buskommunikationskvalitet"
+      },
+      "cabinet_diagnostic_submaster_current": {
+        "name": "{module} Busstrøm"
+      },
+      "cabinet_diagnostic_submaster_voltage": {
+        "name": "{module} Busspænding"
+      },
+      "cabinet_vbus": {
+        "name": "{module} Busspænding"
+      }
+    },
+    "binary_sensor": {
+      "input": {
+        "name": "Tryk {number}"
+      },
+      "output": {
+        "name": "Relæ {number} status"
+      },
+      "diagnostic_presence": {
+        "name": "Forbindelse"
+      },
+      "diagnostic_configuration_ok": {
+        "name": "Konfigurationsstatus"
+      },
+      "diagnostic_overload_warning": {
+        "name": "Overbelastning"
+      },
+      "diagnostic_overvoltage": {
+        "name": "Overspænding"
+      },
+      "diagnostic_over_temperature": {
+        "name": "Overophedning"
+      },
+      "diagnostic_hw_error": {
+        "name": "Hardwarefejl"
+      },
+      "diagnostic_over_peak": {
+        "name": "Overstrøm"
+      },
+      "diagnostic_load_not_present": {
+        "name": "Manglende belastning"
+      },
+      "diagnostic_short_circuit": {
+        "name": "Kortslutning"
+      },
+      "cabinet_output": {
+        "name": "{module} Relæ {number} status"
+      },
+      "cabinet_diagnostic_presence": {
+        "name": "{module} Forbindelse"
+      },
+      "cabinet_diagnostic_configuration_ok": {
+        "name": "{module} Konfigurationsstatus"
+      },
+      "cabinet_diagnostic_overload_warning": {
+        "name": "{module} Overbelastning"
+      },
+      "cabinet_diagnostic_overvoltage": {
+        "name": "{module} Overspænding"
+      },
+      "cabinet_diagnostic_over_temperature": {
+        "name": "{module} Overophedning"
+      },
+      "cabinet_diagnostic_hw_error": {
+        "name": "{module} Hardwarefejl"
+      },
+      "cabinet_diagnostic_over_peak": {
+        "name": "{module} Overstrøm"
+      },
+      "cabinet_diagnostic_load_not_present": {
+        "name": "{module} Manglende belastning"
+      },
+      "cabinet_diagnostic_short_circuit": {
+        "name": "{module} Kortslutning"
+      },
+      "indicator": {
+        "name": "Tryk {number} indikator"
+      }
+    }
+  }
+}
