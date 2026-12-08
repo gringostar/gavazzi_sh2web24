@@ -272,7 +272,7 @@ async def test_rejected_credentials_are_not_saved_or_returned_to_form(monkeypatc
     assert flow._credentials == {}
     assert flow._entry.data == saved
     password_field = next(key for key in form["data_schema"].schema if key.schema == "password")
-    assert password_field.default() is flows.vol.UNDEFINED
+    assert password_field.default is flows.vol.UNDEFINED
 
 
 def test_configured_links_resolve_current_entity_ids(
